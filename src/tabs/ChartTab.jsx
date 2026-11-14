@@ -1,0 +1,83 @@
+import { useState } from "react";
+import {
+  ResponsiveContainer,
+  LineChart,
+  CartesianGrid,
+  XAxis,
+  YAxis,
+  Tooltip,
+  ReferenceArea,
+  Line,
+} from "recharts";
+import { EXERCISES, BREAK_START_MS, BREAK_END_MS, card } from "../config.js";
+import { convert, fmtWeight, fmtYearMonth, fmtDate, toMs } from "../lib/units.js";
+import { StatCard } from "../components/StatCard.jsx";
+
+export function ChartTab({ stats, dispUnit }) {
+  const [selected, setSelected] = useState("bench");
+  const s = stats[selected];
+  if (!s) return null;
+
+  const data = s.pts.map((p) => ({ t: p.t, v: convert(p.v, s.unit, dispUnit) }));
+  const domain = [toMs("2024-10-01"), Math.max(toMs("2026-07-15"), s.latest.t + 864e5 * 14)];
+
+  return (
+    <div>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 14 }}>
+        {EXERCISES.filter((e) => stats[e.key]).map((e) => (
+          <button
+            key={e.key}
+            onClick={() => setSelected(e.key)}
+            style={{
+              padding: "6px 12px",
+              borderRadius: 20,
+              fontSize: 12,
+              cursor: "pointer",
+              border: selected === e.key ? "1px solid #E8B830" : "1px solid #2A2C33",
+              background: selected === e.key ? "#E8B83022" : "#1C1E24",
+              color: selected === e.key ? "#E8B830" : "#B9BDC7",
+            }}
+          >
+            {e.name}
+          </button>
+        ))}
+      </div>
+
+      <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
+        <StatCard label="自己ベスト" value={fmtWeight(s.allTime, s.unit, dispUnit)} />
+        <StatCard label="最新" value={fmtWeight(s.latest.v, s.unit, dispUnit)} sub={fmtDate(s.latest.t)} />
+        <StatCard label="記録回数" value={s.sessions} />
+      </div>
+
+      <div style={{ ...card, padding: "14px 6px 6px" }}>
+        <ResponsiveContainer width="100%" height={260}>
+          <LineChart data={data}>
+            <CartesianGrid stroke="#2A2C33" strokeDasharray="3 3" />
+            <XAxis
+              dataKey="t"
+              type="number"
+              domain={domain}
+              scale="time"
+              tickFormatter={fmtYearMonth}
+              stroke="#8A8F9C"
+              fontSize={11}
+            />
+            <YAxis stroke="#8A8F9C" fontSize={11} width={36} domain={["dataMin - 5", "dataMax + 5"]} />
+            <Tooltip
+              labelFormatter={fmtDate}
+              formatter={(v) => [`${v} ${dispUnit}`, s.name]}
+              contentStyle={{ background: "#14151A", border: "1px solid #2A2C33", borderRadius: 8, fontSize: 12 }}
+              labelStyle={{ color: "#8A8F9C" }}
+              itemStyle={{ color: "#F2F0EB" }}
+            />
+            <ReferenceArea x1={BREAK_START_MS} x2={BREAK_END_MS} fill="#8A8F9C" fillOpacity={0.08} />
+            <Line dataKey="v" stroke="#E8B830" strokeWidth={2} dot={{ r: 3, fill: "#E8B830" }} connectNulls />
+          </LineChart>
+        </ResponsiveContainer>
+        <div style={{ textAlign: "center", fontSize: 10, color: "#8A8F9C", paddingBottom: 6 }}>
+          グレー帯 = ブランク期間（2025/9〜2026/4）
+        </div>
+      </div>
+    </div>
+  );
+}
