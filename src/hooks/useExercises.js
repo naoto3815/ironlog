@@ -1,0 +1,52 @@
+import { useEffect, useMemo, useState } from "react";
+import {
+  loadExercisePrefs,
+  saveExercisePrefs,
+  effectiveExercises,
+  genExerciseKey,
+  synthesizeMissing,
+} from "../lib/exercises.js";
+
+// 種目リスト(既定 + カスタム + 上書き)の状態管理
+export function useExercises(logs) {
+  const [prefs, setPrefs] = useState(loadExercisePrefs);
+
+  const persist = (next) => {
+    setPrefs(next);
+    saveExercisePrefs(next);
+  };
+
+  // 別端末で追加された種目キーが記録に混ざっていたら定義を補完
+  useEffect(() => {
+    const patched = synthesizeMissing(prefs, logs);
+    if (patched) persist(patched);
+  }, [logs]);
+
+  const exercises = useMemo(() => effectiveExercises(prefs), [prefs]);
+  const visible = useMemo(() => exercises.filter((e) => !e.hidden), [exercises]);
+  const hidden = useMemo(() => exercises.filter((e) => e.hidden), [exercises]);
+
+  const addExercise = ({ name, unit, step }) => {
+    const key = genExerciseKey(exercises);
+    persist({ ...prefs, custom: [...prefs.custom, { key, name, unit, step }] });
+    return key;
+  };
+
+  const updateExercise = (key, patch) => {
+    if (prefs.custom.some((e) => e.key === key)) {
+      persist({
+        ...prefs,
+        custom: prefs.custom.map((e) => (e.key === key ? { ...e, ...patch } : e)),
+      });
+    } else {
+      persist({
+        ...prefs,
+        overrides: { ...prefs.overrides, [key]: { ...(prefs.overrides[key] || {}), ...patch } },
+      });
+    }
+  };
+
+  const setHidden = (key, hiddenFlag) => updateExercise(key, { hidden: hiddenFlag });
+
+  return { exercises, visible, hiddenList: hidden, prefs, addExercise, updateExercise, setHidden, persistPrefs: persist };
+}

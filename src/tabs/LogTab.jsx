@@ -1,11 +1,30 @@
 import { useCallback, useState } from "react";
-import { EXERCISES, card } from "../config.js";
+import { card } from "../config.js";
+import { SEED } from "../seed.js";
 import { convert, fmtWeight, todayStr } from "../lib/units.js";
+import { hasRecords } from "../lib/exercises.js";
+import { ExerciseForm } from "../components/ExerciseForm.jsx";
 
-export function LogTab({ merged, logs, saveDay, saveLogs, storageOk, dispUnit }) {
+export function LogTab({
+  merged,
+  logs,
+  saveDay,
+  saveLogs,
+  storageOk,
+  dispUnit,
+  exercises, // 表示中の種目リスト
+  hiddenList,
+  addExercise,
+  updateExercise,
+  setHidden,
+  exercisePrefs,
+  importBackup,
+}) {
   const [date, setDate] = useState(todayStr());
-  const [editing, setEditing] = useState(null); // 編集中の種目 key
+  const [editing, setEditing] = useState(null); // 重量入力中の種目 key
   const [value, setValue] = useState(null);
+  const [defEditing, setDefEditing] = useState(null); // "new" または編集中の種目 key
+  const [showHidden, setShowHidden] = useState(false);
   const day = logs[date] || {};
 
   // その日より前の直近記録（前回値の参照用）
@@ -19,6 +38,7 @@ export function LogTab({ merged, logs, saveDay, saveLogs, storageOk, dispUnit })
   );
 
   const openEditor = (ex) => {
+    setDefEditing(null);
     setEditing(ex.key);
     setValue(day[ex.key] ?? prevValue(ex.key) ?? 20);
   };
@@ -33,7 +53,8 @@ export function LogTab({ merged, logs, saveDay, saveLogs, storageOk, dispUnit })
     setEditing(null);
   };
 
-  const ex = EXERCISES.find((e) => e.key === editing);
+  const ex = exercises.find((e) => e.key === editing);
+  const defEx = exercises.find((e) => e.key === defEditing);
   const doneCount = Object.keys(day).length;
 
   return (
@@ -59,10 +80,50 @@ export function LogTab({ merged, logs, saveDay, saveLogs, storageOk, dispUnit })
         </div>
       )}
 
-      {ex && (
+      {defEditing === "new" && (
+        <ExerciseForm
+          title="種目を追加"
+          onSave={(fields) => {
+            addExercise(fields);
+            setDefEditing(null);
+          }}
+          onCancel={() => setDefEditing(null)}
+        />
+      )}
+      {defEx && (
+        <ExerciseForm
+          title="種目を編集"
+          initial={defEx}
+          unitLocked={hasRecords(logs, SEED, defEx.key)}
+          onSave={(fields) => {
+            const patch = { name: fields.name, step: fields.step };
+            if (!hasRecords(logs, SEED, defEx.key)) patch.unit = fields.unit;
+            updateExercise(defEx.key, patch);
+            setDefEditing(null);
+          }}
+          onHide={() => {
+            setHidden(defEx.key, true);
+            setDefEditing(null);
+          }}
+          onCancel={() => setDefEditing(null)}
+        />
+      )}
+
+      {ex && !defEditing && (
         <div style={{ ...card, borderColor: "#E8B830", padding: 16, marginBottom: 14 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-            <div style={{ fontWeight: 700, fontSize: 16 }}>{ex.name}</div>
+            <div style={{ fontWeight: 700, fontSize: 16 }}>
+              {ex.name}
+              <button
+                onClick={() => {
+                  setDefEditing(ex.key);
+                  setEditing(null);
+                }}
+                style={{ marginLeft: 8, padding: "2px 8px", borderRadius: 8, border: "1px solid #2A2C33", background: "transparent", color: "#8A8F9C", fontSize: 11, cursor: "pointer" }}
+              >
+                ✎ 種目を編集
+              </button>
+            </div>
             <div style={{ fontSize: 11, color: "#8A8F9C" }}>
               前回 {prevValue(ex.key) != null ? fmtWeight(prevValue(ex.key), ex.unit, dispUnit) : "記録なし"}
             </div>
@@ -139,7 +200,7 @@ export function LogTab({ merged, logs, saveDay, saveLogs, storageOk, dispUnit })
       )}
 
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-        {EXERCISES.map((e) => {
+        {exercises.map((e) => {
           const done = day[e.key] != null;
           const prev = prevValue(e.key);
           return (
@@ -167,12 +228,55 @@ export function LogTab({ merged, logs, saveDay, saveLogs, storageOk, dispUnit })
             </button>
           );
         })}
+        <button
+          onClick={() => {
+            setEditing(null);
+            setDefEditing("new");
+          }}
+          style={{
+            ...card,
+            border: "1px dashed #3A3D47",
+            background: "transparent",
+            minHeight: 68,
+            cursor: "pointer",
+            color: "#8A8F9C",
+            fontSize: 14,
+            fontWeight: 600,
+          }}
+        >
+          ＋ 種目を追加
+        </button>
       </div>
+
+      {hiddenList.length > 0 && (
+        <div style={{ marginTop: 12 }}>
+          <button
+            onClick={() => setShowHidden((s) => !s)}
+            style={{ background: "transparent", border: "none", color: "#8A8F9C", fontSize: 12, cursor: "pointer", padding: 0 }}
+          >
+            {showHidden ? "▾" : "▸"} 非表示の種目（{hiddenList.length}）
+          </button>
+          {showHidden && (
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
+              {hiddenList.map((e) => (
+                <button
+                  key={e.key}
+                  onClick={() => setHidden(e.key, false)}
+                  style={{ ...card, padding: "6px 12px", borderRadius: 18, fontSize: 12, color: "#B9BDC7", cursor: "pointer" }}
+                >
+                  {e.name} を再表示
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       <div style={{ display: "flex", gap: 8, marginTop: 16 }}>
         <button
           onClick={() => {
-            const blob = new Blob([JSON.stringify(logs, null, 1)], { type: "application/json" });
+            const backup = { __ironlog: 2, logs, exercises: exercisePrefs };
+            const blob = new Blob([JSON.stringify(backup, null, 1)], { type: "application/json" });
             const a = document.createElement("a");
             a.href = URL.createObjectURL(blob);
             a.download = `ironlog-backup-${todayStr()}.json`;
@@ -194,7 +298,7 @@ export function LogTab({ merged, logs, saveDay, saveLogs, storageOk, dispUnit })
               const reader = new FileReader();
               reader.onload = () => {
                 try {
-                  saveLogs({ ...logs, ...JSON.parse(reader.result) });
+                  importBackup(JSON.parse(reader.result));
                   alert("読み込みました");
                 } catch {
                   alert("ファイルを読み込めませんでした");

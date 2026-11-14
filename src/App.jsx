@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { useLogs, useUnitPref } from "./hooks/useLogs.js";
+import { useExercises } from "./hooks/useExercises.js";
 import { mergeLogs, computeStats } from "./lib/stats.js";
 import { SyncBadge } from "./components/SyncBadge.jsx";
 import { UnitToggle } from "./components/UnitToggle.jsx";
@@ -19,9 +20,27 @@ export function App() {
   const { logs, ready, storageOk, sync, saveDay, saveLogs } = useLogs();
   const [tab, setTab] = useState("log");
   const [dispUnit, setDispUnit] = useUnitPref();
+  const { exercises, visible, hiddenList, prefs, addExercise, updateExercise, setHidden, persistPrefs } =
+    useExercises(logs);
 
   const merged = useMemo(() => mergeLogs(logs), [logs]);
-  const stats = useMemo(() => computeStats(merged), [merged]);
+  const stats = useMemo(() => computeStats(merged, exercises), [merged, exercises]);
+
+  // バックアップ読込: v2(記録+種目設定) と 旧形式(記録のみ) の両対応
+  const importBackup = (data) => {
+    if (data && data.__ironlog === 2) {
+      saveLogs({ ...logs, ...data.logs });
+      const inc = data.exercises || {};
+      const customByKey = new Map(prefs.custom.map((e) => [e.key, e]));
+      for (const e of inc.custom || []) customByKey.set(e.key, e);
+      persistPrefs({
+        custom: [...customByKey.values()],
+        overrides: { ...prefs.overrides, ...(inc.overrides || {}) },
+      });
+    } else {
+      saveLogs({ ...logs, ...data });
+    }
+  };
 
   return (
     <div style={{ minHeight: "100vh", background: "#14151A", fontFamily: "'Noto Sans JP', sans-serif", color: "#F2F0EB" }}>
@@ -72,10 +91,24 @@ export function App() {
         {ready ? (
           <>
             {tab === "log" && (
-              <LogTab merged={merged} logs={logs} saveDay={saveDay} saveLogs={saveLogs} storageOk={storageOk} dispUnit={dispUnit} />
+              <LogTab
+                merged={merged}
+                logs={logs}
+                saveDay={saveDay}
+                saveLogs={saveLogs}
+                storageOk={storageOk}
+                dispUnit={dispUnit}
+                exercises={visible}
+                hiddenList={hiddenList}
+                addExercise={addExercise}
+                updateExercise={updateExercise}
+                setHidden={setHidden}
+                exercisePrefs={prefs}
+                importBackup={importBackup}
+              />
             )}
             {tab === "overview" && <RecoveryTab stats={stats} merged={merged} dispUnit={dispUnit} />}
-            {tab === "chart" && <ChartTab stats={stats} dispUnit={dispUnit} />}
+            {tab === "chart" && <ChartTab stats={stats} dispUnit={dispUnit} exercises={exercises} />}
             {tab === "freq" && <FreqTab merged={merged} />}
           </>
         ) : (

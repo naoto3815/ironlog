@@ -1,4 +1,4 @@
-import { EXERCISES, COMEBACK_DATE } from "../config.js";
+import { DEFAULT_EXERCISES, COMEBACK_DATE } from "../config.js";
 import { SEED } from "../seed.js";
 import { toMs } from "./units.js";
 
@@ -13,9 +13,9 @@ export function mergeLogs(logs) {
 }
 
 // 種目ごとの統計（復帰進捗・種目分析タブで使用）
-export function computeStats(merged) {
+export function computeStats(merged, exercises = DEFAULT_EXERCISES) {
   const stats = {};
-  for (const ex of EXERCISES) {
+  for (const ex of exercises) {
     const pts = merged
       .filter((row) => row[ex.key] != null)
       .map((row) => ({ t: toMs(row.d), d: row.d, v: row[ex.key] }));

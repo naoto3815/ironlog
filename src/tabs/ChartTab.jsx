@@ -9,11 +9,11 @@ import {
   ReferenceArea,
   Line,
 } from "recharts";
-import { EXERCISES, BREAK_START_MS, BREAK_END_MS, card } from "../config.js";
+import { BREAK_START_MS, BREAK_END_MS, card } from "../config.js";
 import { convert, fmtWeight, fmtYearMonth, fmtDate, toMs } from "../lib/units.js";
 import { StatCard } from "../components/StatCard.jsx";
 
-export function ChartTab({ stats, dispUnit }) {
+export function ChartTab({ stats, dispUnit, exercises }) {
   const [selected, setSelected] = useState("bench");
   const s = stats[selected];
   if (!s) return null;
@@ -24,7 +24,7 @@ export function ChartTab({ stats, dispUnit }) {
   return (
     <div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 14 }}>
-        {EXERCISES.filter((e) => stats[e.key]).map((e) => (
+        {exercises.filter((e) => stats[e.key]).map((e) => (
           <button
             key={e.key}
             onClick={() => setSelected(e.key)}

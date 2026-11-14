@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LOGS_KEY, UNIT_KEY, SYNC_ENABLED } from "../config.js";
 import { pushDay, fetchAll, flushQueue, loadQueue, saveQueue } from "../lib/sync.js";
+import { mergeServerWithLocal } from "../lib/exercises.js";
 
 // 記録データの状態管理: localStorage 即時保存 + GAS 同期（失敗時はキュー退避）
 export function useLogs() {
@@ -25,9 +26,13 @@ export function useLogs() {
 
   // 起動時: ローカル読込 → キュー送信 → サーバー全取得で置き換え
   useEffect(() => {
+    let localLogs = {};
     try {
       const raw = localStorage.getItem(LOGS_KEY);
-      if (raw) setLogs(JSON.parse(raw));
+      if (raw) {
+        localLogs = JSON.parse(raw);
+        setLogs(localLogs);
+      }
     } catch {
       setStorageOk(false);
     }
@@ -36,7 +41,10 @@ export function useLogs() {
     (async () => {
       await flushQueue();
       try {
-        const server = await fetchAll();
+        let server = await fetchAll();
+        // カスタム種目の値はサーバー(シート)が列を持たず欠落する可能性が
+        // あるため、サーバー側にない値はローカルを保持する
+        server = mergeServerWithLocal(server, localLogs);
         // 未送信のまま残った記録はサーバーデータに重ねて保持する
         // （ここで消すと「保存したのに消えた」ように見える）
         const q = loadQueue();
