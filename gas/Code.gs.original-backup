@@ -1,0 +1,85 @@
+/**
+ * IRON LOG - Google スプレッドシート同期用 Web API
+ *
+ * 【セットアップ手順】
+ * 1. Google スプレッドシートを新規作成
+ * 2. 1行目に見出しを入れる（date, legpress, latpull, bench, deadlift, squat,
+ *    triceps, biceps, abdominal, hacksquat, pectoral, upperchest, shoulder）
+ *    → 用意した seed.tsv をA1に貼り付ければ見出し＋既存50件が入ります
+ * 3. 拡張機能 → Apps Script を開き、このコードを全部貼り付けて保存
+ * 4. 右上「デプロイ」→「新しいデプロイ」→ 種類「ウェブアプリ」
+ *    - 実行するユーザー: 自分
+ *    - アクセスできるユーザー: 全員
+ * 5. 発行された「ウェブアプリのURL」をコピーしてアプリに貼る
+ */
+
+const HEADERS = ["date","legpress","latpull","bench","deadlift","squat",
+  "triceps","biceps","abdominal","hacksquat","pectoral","upperchest","shoulder"];
+
+function sheet_() {
+  return SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];
+}
+
+// 全データを取得（アプリ起動時に呼ばれる）
+function doGet() {
+  const sh = sheet_();
+  const values = sh.getDataRange().getValues();
+  const out = [];
+  for (let i = 1; i < values.length; i++) {
+    const row = values[i];
+    if (!row[0]) continue;
+    const rec = { d: formatDate_(row[0]) };
+    for (let c = 1; c < HEADERS.length; c++) {
+      const v = row[c];
+      if (v !== "" && v !== null && !isNaN(v)) rec[HEADERS[c]] = Number(v);
+    }
+    out.push(rec);
+  }
+  return json_({ ok: true, data: out });
+}
+
+// 1日分を保存（同じ日付があれば上書き = 後勝ち）
+function doPost(e) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const body = JSON.parse(e.postData.contents); // { d: "2026-07-04", bench: 60, ... }
+    const sh = sheet_();
+    const values = sh.getDataRange().getValues();
+    let targetRow = -1;
+    for (let i = 1; i < values.length; i++) {
+      if (formatDate_(values[i][0]) === body.d) { targetRow = i + 1; break; }
+    }
+    const row = HEADERS.map((h) => (h === "date" ? body.d : (body[h] != null ? body[h] : "")));
+    if (targetRow === -1) {
+      sh.appendRow(row);
+    } else {
+      sh.getRange(targetRow, 1, 1, HEADERS.length).setValues([row]);
+    }
+    return json_({ ok: true });
+  } catch (err) {
+    return json_({ ok: false, error: String(err) });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function formatDate_(v) {
+  // Dateオブジェクト（instanceofはGASで不安定なためメソッド存在で判定）
+  if (v && typeof v.getTime === "function") {
+    return Utilities.formatDate(v, "Asia/Tokyo", "yyyy-MM-dd");
+  }
+  const s = String(v);
+  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);   // すでに yyyy-MM-dd
+  if (m) return m[0];
+  const d = new Date(s);                            // それ以外はパースを試みる
+  if (!isNaN(d.getTime())) {
+    return Utilities.formatDate(d, "Asia/Tokyo", "yyyy-MM-dd");
+  }
+  return s.slice(0, 10);
+}
+
+function json_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}
