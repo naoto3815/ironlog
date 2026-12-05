@@ -43,7 +43,7 @@ export function ExerciseForm({ title, initial, unitLocked, onSave, onCancel, onH
   const [step, setStep] = useState(initial?.step ?? 2.5);
 
   return (
-    <div style={{ ...card, borderColor: "#E8B830", padding: 16, marginBottom: 14 }}>
+    <div style={{ ...card, borderColor: "#E8B830", padding: 16 }}>
       <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 2 }}>{title}</div>
 
       <Label>種目名</Label>

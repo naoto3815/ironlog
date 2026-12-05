@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { card } from "../config.js";
 import { SEED } from "../seed.js";
 import { convert, fmtWeight, todayStr } from "../lib/units.js";
@@ -26,6 +26,12 @@ export function LogTab({
   const [defEditing, setDefEditing] = useState(null); // "new" または編集中の種目 key
   const [showHidden, setShowHidden] = useState(false);
   const day = logs[date] || {};
+
+  // パネルは タップした種目の行の直下 に差し込む。画面外に開いたときだけ最小限スクロールする
+  const panelRef = useRef(null);
+  useEffect(() => {
+    if (editing || defEditing) panelRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [editing, defEditing]);
 
   // その日より前の直近記録（前回値の参照用）
   const prevValue = useCallback(
@@ -57,6 +63,119 @@ export function LogTab({
   const defEx = exercises.find((e) => e.key === defEditing);
   const doneCount = Object.keys(day).length;
 
+  const editorPanel = ex && !defEditing && (
+    <div style={{ ...card, borderColor: "#E8B830", padding: 16 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
+        <div style={{ fontWeight: 700, fontSize: 16 }}>
+          {ex.name}
+          <button
+            onClick={() => {
+              setDefEditing(ex.key);
+              setEditing(null);
+            }}
+            style={{ marginLeft: 8, padding: "2px 8px", borderRadius: 8, border: "1px solid #2A2C33", background: "transparent", color: "#8A8F9C", fontSize: 11, cursor: "pointer" }}
+          >
+            ✎ 種目を編集
+          </button>
+        </div>
+        <div style={{ fontSize: 11, color: "#8A8F9C" }}>
+          前回 {prevValue(ex.key) != null ? fmtWeight(prevValue(ex.key), ex.unit, dispUnit) : "記録なし"}
+        </div>
+      </div>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, margin: "14px 0" }}>
+        {[-ex.step * 2, -ex.step].map((delta) => (
+          <button
+            key={delta}
+            onClick={() => setValue((v) => Math.max(0, Math.round((v + delta) * 10) / 10))}
+            style={{ ...card, width: 56, height: 56, borderRadius: 14, color: "#B9BDC7", fontSize: 15, fontWeight: 700, cursor: "pointer" }}
+          >
+            {delta}
+          </button>
+        ))}
+        <div style={{ textAlign: "center", minWidth: 96 }}>
+          <input
+            inputMode="decimal"
+            value={value ?? ""}
+            onChange={(e) => {
+              const n = parseFloat(e.target.value);
+              setValue(isNaN(n) ? 0 : n);
+            }}
+            style={{
+              width: 90,
+              background: "transparent",
+              border: "none",
+              borderBottom: "2px solid #E8B830",
+              color: "#F2F0EB",
+              fontFamily: "'Bebas Neue', sans-serif",
+              fontSize: 44,
+              textAlign: "center",
+            }}
+          />
+          <div style={{ fontSize: 12, color: "#E8B830" }}>
+            {ex.unit}
+            {ex.unit !== dispUnit && value != null && (
+              <span style={{ color: "#8A8F9C", marginLeft: 6 }}>= {fmtWeight(value, ex.unit, dispUnit)}</span>
+            )}
+          </div>
+        </div>
+        {[ex.step, ex.step * 2].map((delta) => (
+          <button
+            key={delta}
+            onClick={() => setValue((v) => Math.round((v + delta) * 10) / 10)}
+            style={{ ...card, width: 56, height: 56, borderRadius: 14, color: "#F2F0EB", fontSize: 15, fontWeight: 700, cursor: "pointer" }}
+          >
+            +{delta}
+          </button>
+        ))}
+      </div>
+      <div style={{ display: "flex", gap: 8 }}>
+        <button
+          onClick={save}
+          style={{ flex: 2, padding: "14px 0", borderRadius: 12, border: "none", background: "#E8B830", color: "#14151A", fontSize: 16, fontWeight: 700, cursor: "pointer" }}
+        >
+          保存
+        </button>
+        {day[ex.key] != null && (
+          <button
+            onClick={remove}
+            style={{ flex: 1, padding: "14px 0", borderRadius: 12, border: "1px solid #D64545", background: "transparent", color: "#D64545", fontSize: 14, fontWeight: 600, cursor: "pointer" }}
+          >
+            削除
+          </button>
+        )}
+        <button
+          onClick={() => setEditing(null)}
+          style={{ flex: 1, padding: "14px 0", borderRadius: 12, border: "1px solid #2A2C33", background: "transparent", color: "#8A8F9C", fontSize: 14, cursor: "pointer" }}
+        >
+          閉じる
+        </button>
+      </div>
+    </div>
+  );
+
+  const editForm = defEx && (
+    <ExerciseForm
+      title="種目を編集"
+      initial={defEx}
+      unitLocked={hasRecords(logs, SEED, defEx.key)}
+      onSave={(fields) => {
+        const patch = { name: fields.name, step: fields.step };
+        if (!hasRecords(logs, SEED, defEx.key)) patch.unit = fields.unit;
+        updateExercise(defEx.key, patch);
+        setDefEditing(null);
+      }}
+      onHide={() => {
+        setHidden(defEx.key, true);
+        setDefEditing(null);
+      }}
+      onCancel={() => setDefEditing(null)}
+    />
+  );
+
+  // 重量入力パネル or 種目編集フォーム（どちらか一方だけ開く）
+  const activePanel = editorPanel || editForm || null;
+  const activeKey = ex?.key || defEx?.key || null;
+
   return (
     <div>
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
@@ -80,130 +199,11 @@ export function LogTab({
         </div>
       )}
 
-      {defEditing === "new" && (
-        <ExerciseForm
-          title="種目を追加"
-          onSave={(fields) => {
-            addExercise(fields);
-            setDefEditing(null);
-          }}
-          onCancel={() => setDefEditing(null)}
-        />
-      )}
-      {defEx && (
-        <ExerciseForm
-          title="種目を編集"
-          initial={defEx}
-          unitLocked={hasRecords(logs, SEED, defEx.key)}
-          onSave={(fields) => {
-            const patch = { name: fields.name, step: fields.step };
-            if (!hasRecords(logs, SEED, defEx.key)) patch.unit = fields.unit;
-            updateExercise(defEx.key, patch);
-            setDefEditing(null);
-          }}
-          onHide={() => {
-            setHidden(defEx.key, true);
-            setDefEditing(null);
-          }}
-          onCancel={() => setDefEditing(null)}
-        />
-      )}
-
-      {ex && !defEditing && (
-        <div style={{ ...card, borderColor: "#E8B830", padding: 16, marginBottom: 14 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-            <div style={{ fontWeight: 700, fontSize: 16 }}>
-              {ex.name}
-              <button
-                onClick={() => {
-                  setDefEditing(ex.key);
-                  setEditing(null);
-                }}
-                style={{ marginLeft: 8, padding: "2px 8px", borderRadius: 8, border: "1px solid #2A2C33", background: "transparent", color: "#8A8F9C", fontSize: 11, cursor: "pointer" }}
-              >
-                ✎ 種目を編集
-              </button>
-            </div>
-            <div style={{ fontSize: 11, color: "#8A8F9C" }}>
-              前回 {prevValue(ex.key) != null ? fmtWeight(prevValue(ex.key), ex.unit, dispUnit) : "記録なし"}
-            </div>
-          </div>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, margin: "14px 0" }}>
-            {[-ex.step * 2, -ex.step].map((delta) => (
-              <button
-                key={delta}
-                onClick={() => setValue((v) => Math.max(0, Math.round((v + delta) * 10) / 10))}
-                style={{ ...card, width: 56, height: 56, borderRadius: 14, color: "#B9BDC7", fontSize: 15, fontWeight: 700, cursor: "pointer" }}
-              >
-                {delta}
-              </button>
-            ))}
-            <div style={{ textAlign: "center", minWidth: 96 }}>
-              <input
-                inputMode="decimal"
-                value={value ?? ""}
-                onChange={(e) => {
-                  const n = parseFloat(e.target.value);
-                  setValue(isNaN(n) ? 0 : n);
-                }}
-                style={{
-                  width: 90,
-                  background: "transparent",
-                  border: "none",
-                  borderBottom: "2px solid #E8B830",
-                  color: "#F2F0EB",
-                  fontFamily: "'Bebas Neue', sans-serif",
-                  fontSize: 44,
-                  textAlign: "center",
-                }}
-              />
-              <div style={{ fontSize: 12, color: "#E8B830" }}>
-                {ex.unit}
-                {ex.unit !== dispUnit && value != null && (
-                  <span style={{ color: "#8A8F9C", marginLeft: 6 }}>= {fmtWeight(value, ex.unit, dispUnit)}</span>
-                )}
-              </div>
-            </div>
-            {[ex.step, ex.step * 2].map((delta) => (
-              <button
-                key={delta}
-                onClick={() => setValue((v) => Math.round((v + delta) * 10) / 10)}
-                style={{ ...card, width: 56, height: 56, borderRadius: 14, color: "#F2F0EB", fontSize: 15, fontWeight: 700, cursor: "pointer" }}
-              >
-                +{delta}
-              </button>
-            ))}
-          </div>
-          <div style={{ display: "flex", gap: 8 }}>
-            <button
-              onClick={save}
-              style={{ flex: 2, padding: "14px 0", borderRadius: 12, border: "none", background: "#E8B830", color: "#14151A", fontSize: 16, fontWeight: 700, cursor: "pointer" }}
-            >
-              保存
-            </button>
-            {day[ex.key] != null && (
-              <button
-                onClick={remove}
-                style={{ flex: 1, padding: "14px 0", borderRadius: 12, border: "1px solid #D64545", background: "transparent", color: "#D64545", fontSize: 14, fontWeight: 600, cursor: "pointer" }}
-              >
-                削除
-              </button>
-            )}
-            <button
-              onClick={() => setEditing(null)}
-              style={{ flex: 1, padding: "14px 0", borderRadius: 12, border: "1px solid #2A2C33", background: "transparent", color: "#8A8F9C", fontSize: 14, cursor: "pointer" }}
-            >
-              閉じる
-            </button>
-          </div>
-        </div>
-      )}
-
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-        {exercises.map((e) => {
+        {exercises.flatMap((e, i) => {
           const done = day[e.key] != null;
           const prev = prevValue(e.key);
-          return (
+          const nodes = [
             <button
               key={e.key}
               onClick={() => openEditor(e)}
@@ -213,7 +213,7 @@ export function LogTab({
                 padding: "12px 14px",
                 cursor: "pointer",
                 minHeight: 68,
-                borderColor: done ? "#3F9E5F" : editing === e.key ? "#E8B830" : "#2A2C33",
+                borderColor: done ? "#3F9E5F" : activeKey === e.key ? "#E8B830" : "#2A2C33",
                 background: done ? "#3F9E5F14" : "#1C1E24",
               }}
             >
@@ -225,8 +225,21 @@ export function LogTab({
                 {done ? `${convert(day[e.key], e.unit, dispUnit)}` : prev != null ? `${convert(prev, e.unit, dispUnit)}` : "—"}
                 <span style={{ fontSize: 12, marginLeft: 3 }}>{(done || prev != null) && dispUnit}</span>
               </div>
-            </button>
-          );
+            </button>,
+          ];
+          // タップした種目がいる行(2列)が終わったところにパネルを差し込む
+          const rowEnd = i % 2 === 1 || i === exercises.length - 1;
+          if (rowEnd && activeKey && activePanel) {
+            const rowStart = i - (i % 2);
+            if (exercises.slice(rowStart, i + 1).some((x) => x.key === activeKey)) {
+              nodes.push(
+                <div key="active-panel" ref={panelRef} style={{ gridColumn: "1 / -1" }}>
+                  {activePanel}
+                </div>
+              );
+            }
+          }
+          return nodes;
         })}
         <button
           onClick={() => {
@@ -246,6 +259,18 @@ export function LogTab({
         >
           ＋ 種目を追加
         </button>
+        {defEditing === "new" && (
+          <div key="new-form" ref={panelRef} style={{ gridColumn: "1 / -1" }}>
+            <ExerciseForm
+              title="種目を追加"
+              onSave={(fields) => {
+                addExercise(fields);
+                setDefEditing(null);
+              }}
+              onCancel={() => setDefEditing(null)}
+            />
+          </div>
+        )}
       </div>
 
       {hiddenList.length > 0 && (

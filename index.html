@@ -15,6 +15,13 @@
 <style>
   html, body { margin: 0; background: #14151A; }
   body { padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
+  /* ステータスバーの裏にスクロール中の文字が透けないように上部にぼかし帯を敷く */
+  body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top); background: rgba(20, 21, 26, .82); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); z-index: 50; }
+  /* ホーム画面起動では env(safe-area-inset-top) が 0 を返す端末があるため最低余白を保証する */
+  @media (display-mode: standalone) {
+    body { padding-top: max(env(safe-area-inset-top), 59px); }
+    body::before { height: max(env(safe-area-inset-top), 59px); }
+  }
 </style>
 </head>
 <body>
