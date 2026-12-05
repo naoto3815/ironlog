@@ -61,18 +61,17 @@ export function App() {
         input:focus { outline: none; }
         @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .3; } }`}</style>
       <div style={{ maxWidth: 560, margin: "0 auto", padding: "20px 16px 40px" }}>
-        <header style={{ marginBottom: 16, display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
-          <div>
-            <div style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 38, lineHeight: 1, letterSpacing: ".04em" }}>
-              IRON <span style={{ color: "#E8B830" }}>LOG</span>
-            </div>
-            <div style={{ fontSize: 12, color: "#8A8F9C", marginTop: 4 }}>
-              {merged.length}セッション ・ {merged[0].d.replace(/-/g, "/")} 〜 {merged[merged.length - 1].d.replace(/-/g, "/")}
-            </div>
+        {/* 右上は端末の時計・Wi-Fi表示（深く垂れ下がる端末がある）に重なるため、操作類は置かない */}
+        <header style={{ marginBottom: 16 }}>
+          <div style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 38, lineHeight: 1, letterSpacing: ".04em" }}>
+            IRON <span style={{ color: "#E8B830" }}>LOG</span>
           </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 6, alignItems: "flex-end" }}>
-            <SyncBadge sync={sync} />
+          <div style={{ fontSize: 12, color: "#8A8F9C", marginTop: 4 }}>
+            {merged.length}セッション ・ {merged[0].d.replace(/-/g, "/")} 〜 {merged[merged.length - 1].d.replace(/-/g, "/")}
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 10 }}>
             <UnitToggle unit={dispUnit} setUnit={setDispUnit} />
+            <SyncBadge sync={sync} />
           </div>
         </header>
 
