@@ -1,7 +1,21 @@
 import { useState } from "react";
 import { card } from "../config.js";
 
-const STEP_CHOICES = [0.5, 1, 2, 2.5, 5, 10];
+// 記録のしかた: 重量(kg/lb)・回数・時間・「やった」チェックのみ
+const UNIT_CHOICES = [
+  { v: "kg", label: "kg" },
+  { v: "lb", label: "lb" },
+  { v: "回", label: "回（回数）" },
+  { v: "秒", label: "秒（時間）" },
+  { v: "done", label: "✓ やったかだけ" },
+];
+const STEP_CHOICES = {
+  kg: [0.5, 1, 2, 2.5, 5, 10],
+  lb: [0.5, 1, 2, 2.5, 5, 10],
+  回: [1, 2, 5, 10],
+  秒: [5, 10, 15, 30],
+};
+const DEFAULT_STEP = { kg: 2.5, lb: 2.5, 回: 5, 秒: 15 };
 
 const inputStyle = {
   ...card,
@@ -37,7 +51,7 @@ function Choice({ selected, onClick, children }) {
 }
 
 // 種目の追加・編集フォーム（title と初期値だけ変えて両方で使う）
-export function ExerciseForm({ title, initial, unitLocked, onSave, onCancel, onHide, onDelete, recordCount = 0 }) {
+export function ExerciseForm({ title, initial, unitLocked, onSave, onCancel, onHide, onDelete, onDuplicate, recordCount = 0 }) {
   const [name, setName] = useState(initial?.name || "");
   const [unit, setUnit] = useState(initial?.unit || "kg");
   const [step, setStep] = useState(initial?.step ?? 2.5);
@@ -56,32 +70,44 @@ export function ExerciseForm({ title, initial, unitLocked, onSave, onCancel, onH
         style={inputStyle}
       />
 
-      <Label>記録する単位（マシンの表示に合わせる）</Label>
-      <div style={{ display: "flex", gap: 6 }}>
-        {["kg", "lb"].map((u) => (
-          <Choice key={u} selected={unit === u} onClick={() => !unitLocked && setUnit(u)}>
-            {u}
+      <Label>記録のしかた（マシンの表示に合わせる）</Label>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+        {UNIT_CHOICES.map(({ v, label }) => (
+          <Choice
+            key={v}
+            selected={unit === v}
+            onClick={() => {
+              if (unitLocked) return;
+              setUnit(v);
+              if (v !== "done" && !STEP_CHOICES[v].includes(step)) setStep(DEFAULT_STEP[v]);
+            }}
+          >
+            {label}
           </Choice>
         ))}
       </div>
       {unitLocked && (
         <div style={{ fontSize: 11, color: "#8A8F9C", marginTop: 6 }}>
-          記録済みの種目は単位を変えられません（過去の数値の意味が変わってしまうため）
+          記録済みの種目は記録のしかたを変えられません（過去の数値の意味が変わってしまうため）
         </div>
       )}
 
-      <Label>±ボタンの刻み</Label>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-        {STEP_CHOICES.map((s) => (
-          <Choice key={s} selected={step === s} onClick={() => setStep(s)}>
-            {s}
-          </Choice>
-        ))}
-      </div>
+      {unit !== "done" && (
+        <>
+          <Label>±ボタンの刻み</Label>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+            {STEP_CHOICES[unit].map((s) => (
+              <Choice key={s} selected={step === s} onClick={() => setStep(s)}>
+                {s}
+              </Choice>
+            ))}
+          </div>
+        </>
+      )}
 
       <div style={{ display: "flex", gap: 8, marginTop: 16 }}>
         <button
-          onClick={() => name.trim() && onSave({ name: name.trim(), unit, step })}
+          onClick={() => name.trim() && onSave({ name: name.trim(), unit, step: unit === "done" ? 1 : step })}
           disabled={!name.trim()}
           style={{
             flex: 2,
@@ -113,13 +139,25 @@ export function ExerciseForm({ title, initial, unitLocked, onSave, onCancel, onH
         </button>
       </div>
 
-      {onDelete && !confirmDel && (
-        <button
-          onClick={() => setConfirmDel(true)}
-          style={{ display: "block", margin: "14px auto 0", padding: 0, background: "transparent", border: "none", color: "#D64545", fontSize: 12, cursor: "pointer" }}
-        >
-          この種目を削除…
-        </button>
+      {(onDuplicate || onDelete) && !confirmDel && (
+        <div style={{ display: "flex", justifyContent: "center", gap: 22, marginTop: 14 }}>
+          {onDuplicate && (
+            <button
+              onClick={onDuplicate}
+              style={{ padding: 0, background: "transparent", border: "none", color: "#8A8F9C", fontSize: 12, cursor: "pointer" }}
+            >
+              この種目を複製
+            </button>
+          )}
+          {onDelete && (
+            <button
+              onClick={() => setConfirmDel(true)}
+              style={{ padding: 0, background: "transparent", border: "none", color: "#D64545", fontSize: 12, cursor: "pointer" }}
+            >
+              この種目を削除…
+            </button>
+          )}
+        </div>
       )}
       {onDelete && confirmDel && (
         <div style={{ border: "1px solid #D64545", borderRadius: 12, padding: 12, marginTop: 14, background: "#D6454511" }}>

@@ -11,6 +11,14 @@ test("kg/lb 換算は小数1桁で往復する", () => {
   assert.equal(fmtWeight(62.5, "kg", "kg"), "62.5kg");
 });
 
+test("重量以外の単位（回・秒・done）は換算されずそのまま", () => {
+  assert.equal(convert(50, "回", "lb"), 50); // 表示単位が lb でも回数はそのまま
+  assert.equal(convert(90, "秒", "kg"), 90);
+  assert.equal(convert(1, "done", "lb"), 1);
+  assert.equal(fmtWeight(50, "回", "lb"), "50回");
+  assert.equal(fmtWeight(90, "秒", "kg"), "90秒");
+});
+
 test("mergeLogs はシードとユーザー記録を日付でマージし昇順に並べる", () => {
   const merged = mergeLogs({
     "2026-06-28": { bench: 65 }, // シードと同日付 → 上書き

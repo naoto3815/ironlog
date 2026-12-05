@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { card } from "../config.js";
 import { SEED } from "../seed.js";
-import { convert, fmtWeight, todayStr } from "../lib/units.js";
+import { convert, fmtWeight, isWeightUnit, todayStr } from "../lib/units.js";
 import { hasRecords, isDefaultKey } from "../lib/exercises.js";
 import { ExerciseForm } from "../components/ExerciseForm.jsx";
 
@@ -34,20 +34,22 @@ export function LogTab({
     if (editing || defEditing) panelRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }, [editing, defEditing]);
 
-  // その日より前の直近記録（前回値の参照用）
-  const prevValue = useCallback(
+  // その日より前の直近記録（前回の値と日付）
+  const prevEntry = useCallback(
     (key) => {
-      let v = null;
-      for (const row of merged) if (row.d < date && row[key] != null) v = row[key];
-      return v;
+      let e = null;
+      for (const row of merged) if (row.d < date && row[key] != null) e = { v: row[key], d: row.d };
+      return e;
     },
     [merged, date]
   );
+  const prevValue = (key) => prevEntry(key)?.v ?? null;
+  const shortDate = (d) => d.slice(5).replace("-", "/"); // "2026-11-28" → "11/28"
 
   const openEditor = (ex) => {
     setDefEditing(null);
     setEditing(ex.key);
-    setValue(day[ex.key] ?? prevValue(ex.key) ?? 20);
+    setValue(ex.unit === "done" ? 1 : day[ex.key] ?? prevValue(ex.key) ?? 20);
   };
   const save = async () => {
     await saveDay(date, { ...day, [editing]: value });
@@ -80,61 +82,72 @@ export function LogTab({
           </button>
         </div>
         <div style={{ fontSize: 11, color: "#8A8F9C" }}>
-          前回 {prevValue(ex.key) != null ? fmtWeight(prevValue(ex.key), ex.unit, dispUnit) : "記録なし"}
+          前回{" "}
+          {prevEntry(ex.key)
+            ? ex.unit === "done"
+              ? shortDate(prevEntry(ex.key).d)
+              : fmtWeight(prevEntry(ex.key).v, ex.unit, dispUnit)
+            : "記録なし"}
         </div>
       </div>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, margin: "14px 0" }}>
-        {[-ex.step * 2, -ex.step].map((delta) => (
-          <button
-            key={delta}
-            onClick={() => setValue((v) => Math.max(0, Math.round((v + delta) * 10) / 10))}
-            style={{ ...card, width: 56, height: 56, borderRadius: 14, color: "#B9BDC7", fontSize: 15, fontWeight: 700, cursor: "pointer" }}
-          >
-            {delta}
-          </button>
-        ))}
-        <div style={{ textAlign: "center", minWidth: 96 }}>
-          <input
-            inputMode="decimal"
-            value={value ?? ""}
-            onChange={(e) => {
-              const n = parseFloat(e.target.value);
-              setValue(isNaN(n) ? 0 : n);
-            }}
-            style={{
-              width: 90,
-              background: "transparent",
-              border: "none",
-              borderBottom: "2px solid #E8B830",
-              color: "#F2F0EB",
-              fontFamily: "'Bebas Neue', sans-serif",
-              fontSize: 44,
-              textAlign: "center",
-            }}
-          />
-          <div style={{ fontSize: 12, color: "#E8B830" }}>
-            {ex.unit}
-            {ex.unit !== dispUnit && value != null && (
-              <span style={{ color: "#8A8F9C", marginLeft: 6 }}>= {fmtWeight(value, ex.unit, dispUnit)}</span>
-            )}
+      {ex.unit === "done" ? (
+        <div style={{ textAlign: "center", margin: "16px 0", fontSize: 13, color: "#8A8F9C" }}>
+          この種目は重さを付けず「やった」だけを記録します
+        </div>
+      ) : (
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, margin: "14px 0" }}>
+          {[-ex.step * 2, -ex.step].map((delta) => (
+            <button
+              key={delta}
+              onClick={() => setValue((v) => Math.max(0, Math.round((v + delta) * 10) / 10))}
+              style={{ ...card, width: 56, height: 56, borderRadius: 14, color: "#B9BDC7", fontSize: 15, fontWeight: 700, cursor: "pointer" }}
+            >
+              {delta}
+            </button>
+          ))}
+          <div style={{ textAlign: "center", minWidth: 96 }}>
+            <input
+              inputMode="decimal"
+              value={value ?? ""}
+              onChange={(e) => {
+                const n = parseFloat(e.target.value);
+                setValue(isNaN(n) ? 0 : n);
+              }}
+              style={{
+                width: 90,
+                background: "transparent",
+                border: "none",
+                borderBottom: "2px solid #E8B830",
+                color: "#F2F0EB",
+                fontFamily: "'Bebas Neue', sans-serif",
+                fontSize: 44,
+                textAlign: "center",
+              }}
+            />
+            <div style={{ fontSize: 12, color: "#E8B830" }}>
+              {ex.unit}
+              {isWeightUnit(ex.unit) && ex.unit !== dispUnit && value != null && (
+                <span style={{ color: "#8A8F9C", marginLeft: 6 }}>= {fmtWeight(value, ex.unit, dispUnit)}</span>
+              )}
+            </div>
           </div>
+          {[ex.step, ex.step * 2].map((delta) => (
+            <button
+              key={delta}
+              onClick={() => setValue((v) => Math.round((v + delta) * 10) / 10)}
+              style={{ ...card, width: 56, height: 56, borderRadius: 14, color: "#F2F0EB", fontSize: 15, fontWeight: 700, cursor: "pointer" }}
+            >
+              +{delta}
+            </button>
+          ))}
         </div>
-        {[ex.step, ex.step * 2].map((delta) => (
-          <button
-            key={delta}
-            onClick={() => setValue((v) => Math.round((v + delta) * 10) / 10)}
-            style={{ ...card, width: 56, height: 56, borderRadius: 14, color: "#F2F0EB", fontSize: 15, fontWeight: 700, cursor: "pointer" }}
-          >
-            +{delta}
-          </button>
-        ))}
-      </div>
+      )}
       <div style={{ display: "flex", gap: 8 }}>
         <button
           onClick={save}
           style={{ flex: 2, padding: "14px 0", borderRadius: 12, border: "none", background: "#E8B830", color: "#14151A", fontSize: 16, fontWeight: 700, cursor: "pointer" }}
         >
-          保存
+          {ex.unit === "done" ? (day[ex.key] != null ? "✓ 記録済み（上書き保存）" : "✓ やったを記録") : "保存"}
         </button>
         {day[ex.key] != null && (
           <button
@@ -156,6 +169,7 @@ export function LogTab({
 
   const editForm = defEx && (
     <ExerciseForm
+      key={defEx.key}
       title="種目を編集"
       initial={defEx}
       unitLocked={hasRecords(logs, SEED, defEx.key)}
@@ -180,6 +194,11 @@ export function LogTab({
           : undefined
       }
       recordCount={Object.values(logs).filter((day) => day[defEx.key] != null).length}
+      // マシン違いなどは複製して別種目として記録する（名前だけ変えればすぐ使える）
+      onDuplicate={() => {
+        const k = addExercise({ name: `${defEx.name}（コピー）`, unit: defEx.unit, step: defEx.step });
+        setDefEditing(k);
+      }}
     />
   );
 
@@ -213,7 +232,8 @@ export function LogTab({
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
         {exercises.flatMap((e, i) => {
           const done = day[e.key] != null;
-          const prev = prevValue(e.key);
+          const isCheck = e.unit === "done";
+          const prevE = prevEntry(e.key);
           const nodes = [
             <button
               key={e.key}
@@ -232,10 +252,18 @@ export function LogTab({
                 {done && <span style={{ color: "#3F9E5F", marginRight: 4 }}>✓</span>}
                 {e.name}
               </div>
-              <div style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 22, color: done ? "#3F9E5F" : "#8A8F9C" }}>
-                {done ? `${convert(day[e.key], e.unit, dispUnit)}` : prev != null ? `${convert(prev, e.unit, dispUnit)}` : "—"}
-                <span style={{ fontSize: 12, marginLeft: 3 }}>{(done || prev != null) && dispUnit}</span>
-              </div>
+              {isCheck ? (
+                <div style={{ fontSize: done ? 15 : 13, fontWeight: 700, color: done ? "#3F9E5F" : "#8A8F9C" }}>
+                  {done ? "やった" : prevE ? `前回 ${shortDate(prevE.d)}` : "—"}
+                </div>
+              ) : (
+                <div style={{ fontFamily: "'Bebas Neue', sans-serif", fontSize: 22, color: done ? "#3F9E5F" : "#8A8F9C" }}>
+                  {done ? `${convert(day[e.key], e.unit, dispUnit)}` : prevE ? `${convert(prevE.v, e.unit, dispUnit)}` : "—"}
+                  <span style={{ fontSize: 12, marginLeft: 3 }}>
+                    {(done || prevE) && (isWeightUnit(e.unit) ? dispUnit : e.unit)}
+                  </span>
+                </div>
+              )}
             </button>,
           ];
           // タップした種目がいる行(2列)が終わったところにパネルを差し込む
