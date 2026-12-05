@@ -5,6 +5,7 @@ import {
   effectiveExercises,
   genExerciseKey,
   synthesizeMissing,
+  ensureJogExercises,
 } from "../lib/exercises.js";
 
 // 種目リスト(既定 + カスタム + 上書き)の状態管理
@@ -15,6 +16,12 @@ export function useExercises(logs) {
     setPrefs(next);
     saveExercisePrefs(next);
   };
+
+  // 初回だけジョギング2種目(距離・時間)を標準で追加
+  useEffect(() => {
+    const seeded = ensureJogExercises(prefs);
+    if (seeded) persist(seeded);
+  }, []);
 
   // 別端末で追加された種目キーが記録に混ざっていたら定義を補完
   useEffect(() => {

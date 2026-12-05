@@ -46,10 +46,12 @@ export function LogTab({
   const prevValue = (key) => prevEntry(key)?.v ?? null;
   const shortDate = (d) => d.slice(5).replace("-", "/"); // "2026-11-28" → "11/28"
 
+  // 記録が1件もないときの初期値（単位ごとに自然な値にする）
+  const FIRST_VALUE = { km: 5, 分: 30, 回: 20, 秒: 60 };
   const openEditor = (ex) => {
     setDefEditing(null);
     setEditing(ex.key);
-    setValue(ex.unit === "done" ? 1 : day[ex.key] ?? prevValue(ex.key) ?? 20);
+    setValue(ex.unit === "done" ? 1 : day[ex.key] ?? prevValue(ex.key) ?? FIRST_VALUE[ex.unit] ?? 20);
   };
   const save = async () => {
     await saveDay(date, { ...day, [editing]: value });

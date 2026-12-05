@@ -6,6 +6,10 @@
  * このスクリプトに置き換えると、未知の種目キーはシートに新しい列として
  * 自動追加され、カスタム種目もサーバー同期されるようになる。
  *
+ * さらに payload に "_merge": 1 が付いた POST は「行の置き換え」ではなく
+ * 「送られた列だけの部分更新」になる（iPhoneショートカットからのジョギング
+ * 自動送信用。筋トレ記録を上書きで消さないため）。
+ *
  * 【置き換え手順】※URL が変わらないように「デプロイを管理」から更新すること
  * 1. スプレッドシートの 拡張機能 → Apps Script を開く
  * 2. 既存コードをこのファイルの内容で置き換えて保存
@@ -50,6 +54,8 @@ function doPost(e) {
   lock.waitLock(10000);
   try {
     const payload = JSON.parse(e.postData.contents);
+    const merge = !!payload._merge; // 部分更新モード（ショートカット連携用）
+    delete payload._merge;
     const d = String(payload.d);
     const sheet = SHEET();
     let headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map(String);
@@ -80,8 +86,16 @@ function doPost(e) {
 
     const entryKeys = Object.keys(payload).filter((k) => k !== "d");
     if (!entryKeys.length) {
-      // 種目なし = その日の記録を削除
-      if (rowIndex > 0) sheet.deleteRow(rowIndex);
+      // 種目なし = その日の記録を削除（部分更新モードでは何もしない）
+      if (!merge && rowIndex > 0) sheet.deleteRow(rowIndex);
+      return json_({ ok: true });
+    }
+
+    // 部分更新モード: 既存行の該当列だけ書き換える（他の種目は保持）
+    if (merge && rowIndex > 0) {
+      for (const k of entryKeys) {
+        sheet.getRange(rowIndex, headers.indexOf(k) + 1).setValue(payload[k]);
+      }
       return json_({ ok: true });
     }
 

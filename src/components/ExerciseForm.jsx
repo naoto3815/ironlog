@@ -5,17 +5,21 @@ import { card } from "../config.js";
 const UNIT_CHOICES = [
   { v: "kg", label: "kg" },
   { v: "lb", label: "lb" },
+  { v: "km", label: "km（距離）" },
   { v: "回", label: "回（回数）" },
+  { v: "分", label: "分（時間）" },
   { v: "秒", label: "秒（時間）" },
   { v: "done", label: "✓ やったかだけ" },
 ];
 const STEP_CHOICES = {
   kg: [0.5, 1, 2, 2.5, 5, 10],
   lb: [0.5, 1, 2, 2.5, 5, 10],
+  km: [0.1, 0.5, 1, 2],
   回: [1, 2, 5, 10],
+  分: [1, 5, 10, 15],
   秒: [5, 10, 15, 30],
 };
-const DEFAULT_STEP = { kg: 2.5, lb: 2.5, 回: 5, 秒: 15 };
+const DEFAULT_STEP = { kg: 2.5, lb: 2.5, km: 0.5, 回: 5, 分: 5, 秒: 15 };
 
 const inputStyle = {
   ...card,

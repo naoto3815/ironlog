@@ -7,6 +7,8 @@ import {
   genExerciseKey,
   hasRecords,
   isDefaultKey,
+  ensureJogExercises,
+  JOG_EXERCISES,
 } from "../src/lib/exercises.js";
 import { DEFAULT_EXERCISES } from "../src/config.js";
 
@@ -53,6 +55,24 @@ test("genExerciseKey は既存と衝突しない英数字キーを生成する",
   const key = genExerciseKey(DEFAULT_EXERCISES);
   assert.match(key, /^x[a-z0-9]+$/);
   assert.equal(isDefaultKey(key), false);
+});
+
+test("ensureJogExercises はジョギング2種目を一度だけ追加する", () => {
+  const seeded = ensureJogExercises({ custom: [], overrides: {} });
+  assert.deepEqual(seeded.custom.map((e) => e.key), ["jog_km", "jog_min"]);
+  assert.equal(seeded.jogSeeded, true);
+  // 2回目以降は何もしない（削除しても復活しない）
+  assert.equal(ensureJogExercises({ custom: [], overrides: {}, jogSeeded: true }), null);
+});
+
+test("synthesizeMissing は jog_km / jog_min を正しい名前・単位で補完する", () => {
+  const logs = { "2026-12-01": { jog_km: 5.2, jog_min: 32 } };
+  const patched = synthesizeMissing(empty, logs);
+  const km = patched.custom.find((e) => e.key === "jog_km");
+  assert.equal(km.name, "ジョギング 距離");
+  assert.equal(km.unit, "km");
+  assert.equal(patched.custom.find((e) => e.key === "jog_min").unit, "分");
+  assert.equal(JOG_EXERCISES.length, 2);
 });
 
 test("hasRecords はユーザー記録とシードの両方を見る", () => {

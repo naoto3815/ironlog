@@ -5,9 +5,9 @@ import { DEFAULT_EXERCISES, EXERCISES_KEY } from "../config.js";
 export function loadExercisePrefs() {
   try {
     const raw = JSON.parse(localStorage.getItem(EXERCISES_KEY) || "{}");
-    return { custom: raw.custom || [], overrides: raw.overrides || {} };
+    return { custom: raw.custom || [], overrides: raw.overrides || {}, jogSeeded: !!raw.jogSeeded };
   } catch {
-    return { custom: [], overrides: {} };
+    return { custom: [], overrides: {}, jogSeeded: false };
   }
 }
 
@@ -34,6 +34,21 @@ export function genExerciseKey(existing) {
   return key;
 }
 
+// ジョギング用の固定キー種目。ショートカット連携(ヘルスケア→GAS)がこのキーで送って
+// くるため、キーを固定しておけば手動記録と自動送信が同じ種目に揃う
+export const JOG_EXERCISES = [
+  { key: "jog_km", name: "ジョギング 距離", unit: "km", step: 0.5 },
+  { key: "jog_min", name: "ジョギング 時間", unit: "分", step: 5 },
+];
+
+// ジョギング2種目を一度だけ標準で追加する(削除されたら復活しないよう印を残す)
+export function ensureJogExercises(prefs) {
+  if (prefs.jogSeeded) return null;
+  const have = new Set(prefs.custom.map((e) => e.key));
+  const add = JOG_EXERCISES.filter((e) => !have.has(e.key)).map((e) => ({ ...e }));
+  return { ...prefs, custom: [...prefs.custom, ...add], jogSeeded: true };
+}
+
 // 記録に現れるが定義のないキー(別端末で追加した種目など)をカスタム種目として補完
 export function synthesizeMissing(prefs, logs) {
   const known = new Set(effectiveExercises(prefs).map((e) => e.key));
@@ -42,7 +57,8 @@ export function synthesizeMissing(prefs, logs) {
     for (const key of Object.keys(entry)) {
       if (!known.has(key)) {
         known.add(key);
-        added.push({ key, name: key, unit: "kg", step: 2.5 });
+        const preset = JOG_EXERCISES.find((e) => e.key === key);
+        added.push(preset ? { ...preset } : { key, name: key, unit: "kg", step: 2.5 });
       }
     }
   }

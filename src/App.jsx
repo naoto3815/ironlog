@@ -34,6 +34,7 @@ export function App() {
       const customByKey = new Map(prefs.custom.map((e) => [e.key, e]));
       for (const e of inc.custom || []) customByKey.set(e.key, e);
       persistPrefs({
+        ...prefs,
         custom: [...customByKey.values()],
         overrides: { ...prefs.overrides, ...(inc.overrides || {}) },
       });
