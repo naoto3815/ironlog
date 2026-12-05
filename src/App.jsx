@@ -20,7 +20,7 @@ export function App() {
   const { logs, ready, storageOk, sync, saveDay, saveLogs } = useLogs();
   const [tab, setTab] = useState("log");
   const [dispUnit, setDispUnit] = useUnitPref();
-  const { exercises, visible, hiddenList, prefs, addExercise, updateExercise, setHidden, persistPrefs } =
+  const { exercises, visible, hiddenList, prefs, addExercise, updateExercise, setHidden, removeExercise, persistPrefs } =
     useExercises(logs);
 
   const merged = useMemo(() => mergeLogs(logs), [logs]);
@@ -40,6 +40,17 @@ export function App() {
     } else {
       saveLogs({ ...logs, ...data });
     }
+  };
+
+  // カスタム種目を記録ごと削除: 先に全日付から値を取り除き（該当日はサーバーにも反映）、最後に定義を消す
+  const deleteExercise = async (key) => {
+    for (const [d, day] of Object.entries(logs)) {
+      if (day[key] == null) continue;
+      const next = { ...day };
+      delete next[key];
+      await saveDay(d, next);
+    }
+    removeExercise(key);
   };
 
   return (
@@ -103,6 +114,7 @@ export function App() {
                 addExercise={addExercise}
                 updateExercise={updateExercise}
                 setHidden={setHidden}
+                deleteExercise={deleteExercise}
                 exercisePrefs={prefs}
                 importBackup={importBackup}
               />

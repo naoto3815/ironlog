@@ -37,10 +37,12 @@ function Choice({ selected, onClick, children }) {
 }
 
 // 種目の追加・編集フォーム（title と初期値だけ変えて両方で使う）
-export function ExerciseForm({ title, initial, unitLocked, onSave, onCancel, onHide }) {
+export function ExerciseForm({ title, initial, unitLocked, onSave, onCancel, onHide, onDelete, recordCount = 0 }) {
   const [name, setName] = useState(initial?.name || "");
   const [unit, setUnit] = useState(initial?.unit || "kg");
   const [step, setStep] = useState(initial?.step ?? 2.5);
+  const [confirmDel, setConfirmDel] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   return (
     <div style={{ ...card, borderColor: "#E8B830", padding: 16 }}>
@@ -110,6 +112,41 @@ export function ExerciseForm({ title, initial, unitLocked, onSave, onCancel, onH
           閉じる
         </button>
       </div>
+
+      {onDelete && !confirmDel && (
+        <button
+          onClick={() => setConfirmDel(true)}
+          style={{ display: "block", margin: "14px auto 0", padding: 0, background: "transparent", border: "none", color: "#D64545", fontSize: 12, cursor: "pointer" }}
+        >
+          この種目を削除…
+        </button>
+      )}
+      {onDelete && confirmDel && (
+        <div style={{ border: "1px solid #D64545", borderRadius: 12, padding: 12, marginTop: 14, background: "#D6454511" }}>
+          <div style={{ fontSize: 12, color: "#E89999", marginBottom: 10 }}>
+            「{initial?.name}」を記録{recordCount}件ごと完全に削除します。元に戻せません。
+          </div>
+          <div style={{ display: "flex", gap: 8 }}>
+            <button
+              onClick={async () => {
+                setDeleting(true);
+                await onDelete();
+              }}
+              disabled={deleting}
+              style={{ flex: 1, padding: "11px 0", borderRadius: 10, border: "none", background: "#D64545", color: "#F2F0EB", fontSize: 13, fontWeight: 700, cursor: deleting ? "default" : "pointer", opacity: deleting ? 0.6 : 1 }}
+            >
+              {deleting ? "削除中…" : "記録ごと削除する"}
+            </button>
+            <button
+              onClick={() => setConfirmDel(false)}
+              disabled={deleting}
+              style={{ flex: 1, padding: "11px 0", borderRadius: 10, border: "1px solid #2A2C33", background: "transparent", color: "#8A8F9C", fontSize: 13, cursor: "pointer" }}
+            >
+              やめる
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

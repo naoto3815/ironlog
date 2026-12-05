@@ -48,5 +48,9 @@ export function useExercises(logs) {
 
   const setHidden = (key, hiddenFlag) => updateExercise(key, { hidden: hiddenFlag });
 
-  return { exercises, visible, hiddenList: hidden, prefs, addExercise, updateExercise, setHidden, persistPrefs: persist };
+  // カスタム種目の定義を削除（記録側の掃除は呼び出し元が先に行うこと。
+  // 記録にキーが残っていると synthesizeMissing が定義を再生成してしまう）
+  const removeExercise = (key) => persist({ ...prefs, custom: prefs.custom.filter((e) => e.key !== key) });
+
+  return { exercises, visible, hiddenList: hidden, prefs, addExercise, updateExercise, setHidden, removeExercise, persistPrefs: persist };
 }

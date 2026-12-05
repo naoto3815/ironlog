@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { card } from "../config.js";
 import { SEED } from "../seed.js";
 import { convert, fmtWeight, todayStr } from "../lib/units.js";
-import { hasRecords } from "../lib/exercises.js";
+import { hasRecords, isDefaultKey } from "../lib/exercises.js";
 import { ExerciseForm } from "../components/ExerciseForm.jsx";
 
 export function LogTab({
@@ -17,6 +17,7 @@ export function LogTab({
   addExercise,
   updateExercise,
   setHidden,
+  deleteExercise,
   exercisePrefs,
   importBackup,
 }) {
@@ -169,6 +170,16 @@ export function LogTab({
         setDefEditing(null);
       }}
       onCancel={() => setDefEditing(null)}
+      // 既定種目は定義を消せないため削除は非表示のみ。カスタム種目だけ記録ごと削除できる
+      onDelete={
+        !isDefaultKey(defEx.key)
+          ? async () => {
+              await deleteExercise(defEx.key);
+              setDefEditing(null);
+            }
+          : undefined
+      }
+      recordCount={Object.values(logs).filter((day) => day[defEx.key] != null).length}
     />
   );
 
